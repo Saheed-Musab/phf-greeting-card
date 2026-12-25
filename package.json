@@ -6,10 +6,11 @@
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build && esbuild server.ts --bundle --platform=node --target=es2022 --outfile=dist/server.js --format=esm --external:vite",
+    "build:vercel": "vite build && esbuild server.ts --bundle --platform=node --target=es2022 --format=esm --packages=external --outfile=server.js",
     "preview": "node dist/server.js",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/access-code-security.test.ts"
+    "test": "tsx --test tests/access-code-security.test.ts tests/vercel-serverless-module.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
