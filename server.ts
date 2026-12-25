@@ -5,12 +5,45 @@ import fs from 'fs';
 import os from 'os';
 import { fileURLToPath } from 'url';
 import crypto from 'crypto';
-import { createServer as createViteServer } from 'vite';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const dbPath = process.env.DATABASE_PATH || 'pmc26_platform.db';
+function resolveDbPath(): string {
+  if (process.env.DATABASE_PATH) {
+    return process.env.DATABASE_PATH;
+  }
+
+  const defaultPath = path.resolve(process.cwd(), 'pmc26_platform.db');
+  if (process.env.VERCEL) {
+    const tmpPath = path.join(os.tmpdir(), 'pmc26_platform.db');
+    if (!fs.existsSync(tmpPath)) {
+      const candidates = [
+        defaultPath,
+        path.resolve(__dirname, 'pmc26_platform.db'),
+        path.resolve(__dirname, '..', 'pmc26_platform.db'),
+      ];
+      const sourceDb = candidates.find((candidate) => fs.existsSync(candidate));
+      if (sourceDb) {
+        fs.copyFileSync(sourceDb, tmpPath);
+        for (const suffix of ['-wal', '-shm']) {
+          if (fs.existsSync(`${sourceDb}${suffix}`)) {
+            fs.copyFileSync(`${sourceDb}${suffix}`, `${tmpPath}${suffix}`);
+          }
+        }
+      }
+    }
+    console.warn(
+      'WARNING: Running on Vercel serverless with ephemeral SQLite storage at /tmp/pmc26_platform.db. ' +
+        'Writes will not persist across cold starts or deployments. Host server.ts persistently or migrate to a hosted database for durable storage.'
+    );
+    return tmpPath;
+  }
+
+  return defaultPath;
+}
+
+const dbPath = resolveDbPath();
 const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
 db.pragma('busy_timeout = 5000');
@@ -795,7 +828,7 @@ function revokeAllSessionsForAdmin(adminId: string) {
   }
 }
 
-async function startServer() {
+export function createApiApp(): express.Express {
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '1mb' }));
@@ -1729,8 +1762,20 @@ async function startServer() {
     }
   });
 
+  // Ensure unknown API routes always return JSON instead of HTML/plain text
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found' });
+  });
+
+  return app;
+}
+
+async function startServer() {
+  const app = createApiApp();
+
   // Vite integration in development / static serving in production
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -1752,13 +1797,20 @@ async function startServer() {
   });
 }
 
-process.on('SIGINT', () => {
-  db.close();
-  process.exit(0);
-});
-process.on('SIGTERM', () => {
-  db.close();
-  process.exit(0);
-});
+const isDirectExecution =
+  !process.env.VERCEL &&
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === path.resolve(__filename);
 
-startServer();
+if (isDirectExecution) {
+  process.on('SIGINT', () => {
+    db.close();
+    process.exit(0);
+  });
+  process.on('SIGTERM', () => {
+    db.close();
+    process.exit(0);
+  });
+
+  startServer();
+}

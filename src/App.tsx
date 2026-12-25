@@ -30,7 +30,21 @@ export default function App() {
 
   const refreshPublicSettings = useCallback(() => {
     fetch('/api/public/settings')
-      .then((res) => res.json())
+      .then(async (res) => {
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok) {
+          const detail = contentType.includes('application/json')
+            ? (await res.json().catch(() => ({})))?.error || res.statusText
+            : await res.text().catch(() => res.statusText);
+          throw new Error(`HTTP ${res.status}: ${String(detail).trim() || 'Request failed'}`);
+        }
+        if (!contentType.includes('application/json')) {
+          throw new Error(
+            `Expected JSON response from /api/public/settings, received ${contentType || 'unknown content type'}`
+          );
+        }
+        return res.json();
+      })
       .then((data) => {
         if (data && typeof data === 'object' && !data.error) setSettings(data);
       })
