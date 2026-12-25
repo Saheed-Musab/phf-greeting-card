@@ -7,20 +7,25 @@
     "dev": "tsx server.ts",
     "build": "vite build && esbuild server.ts --bundle --platform=node --target=es2022 --outfile=dist/server.js --format=esm --external:vite",
     "build:vercel": "vite build && esbuild server.ts --bundle --platform=node --target=es2022 --format=esm --packages=external --outfile=server.js",
+    "migrate:postgres": "tsx scripts/migrate-sqlite-to-postgres.ts",
     "preview": "node dist/server.js",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/access-code-security.test.ts tests/vercel-serverless-module.test.ts"
+    "test": "tsx --test tests/access-code-security.test.ts tests/vercel-serverless-module.test.ts tests/persistence-and-pdf.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/better-sqlite3": "^9.6.0",
+    "@types/pdfkit": "^0.17.7",
+    "@types/pg": "^8.23.1",
     "@vitejs/plugin-react": "^6.1.1",
     "better-sqlite3": "^13.2.0",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "lucide-react": "^0.546.0",
+    "pdfkit": "^0.21.0",
+    "pg": "^8.23.1",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "vite": "^8.3.0"

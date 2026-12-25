@@ -109,10 +109,14 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ adminUser, adminTo
         throw new Error(data.error || 'Failed to download backup');
       }
       const blob = await res.blob();
+      const disposition = res.headers.get('content-disposition') || '';
+      const match = /filename="([^"]+)"/.exec(disposition);
+      const ext = (res.headers.get('content-type') || '').includes('json') ? 'json' : 'db';
+      const fallbackName = `pmc26_backup_${new Date().toISOString().split('T')[0]}.${ext}`;
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `pmc26_backup_${new Date().toISOString().split('T')[0]}.db`);
+      link.setAttribute('download', match ? match[1] : fallbackName);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
