@@ -1,0 +1,6 @@
+{
+  "name": "PMC'26 Digital Greeting Card Platform",
+  "description": "Official Digital Greeting Card Platform for the National Muslim Children Camping Programme (PMC'26) Media Department",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

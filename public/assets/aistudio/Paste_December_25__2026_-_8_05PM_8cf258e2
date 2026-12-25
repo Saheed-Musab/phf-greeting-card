@@ -1,0 +1,1596 @@
+# MASTER DEVELOPMENT PROMPT
+# PMC’26 DIGITAL GREETING CARD PLATFORM
+
+## PROJECT OVERVIEW
+
+Act as a senior full-stack software engineer, database architect, UI/UX designer, cybersecurity engineer and software tester.
+
+Build a complete, production-ready web application called:
+
+**PMC’26 DIGITAL GREETING CARD PLATFORM**
+
+The platform is being developed for the Media Department of the National Muslim Children Camping Programme (NMCCP 2026), also known as PMC’26.
+
+The purpose of this platform is to allow people to purchase access to personalised digital greeting cards, generate and distribute one-time access codes through the Media Department, and allow customers to submit personalised greetings to other campers, friends, family members and participants.
+
+This must be a fully functional application connected to a real database. It must not be a static website, frontend-only prototype, or demonstration dashboard.
+
+Build the complete application, including the public website, administrative dashboard, database, authentication, secure backend operations, code-generation system, greeting-submission system, reporting and deployment configuration.
+
+Do not omit any requirement in this document.
+
+---
+
+# 1. CORE BUSINESS AND OPERATIONAL RULES
+
+Understand these rules before implementing the application.
+
+### 1.1 Manual payment only
+
+Customers will make payments directly into a bank account managed by the PMC’26 Media Department.
+
+The website will NOT collect, process or verify payments automatically.
+
+Do not integrate:
+
+- Paystack.
+- Flutterwave.
+- Stripe.
+- Any other payment gateway.
+- Automatic bank verification.
+- Automated transaction verification.
+- Online checkout or card-payment processing.
+
+Payment happens outside the website through an ordinary bank transfer or another payment method specified by the Media Department.
+
+### 1.2 Manual payment confirmation
+
+The customer will:
+
+1. Visit the public website.
+2. Select an available greeting-card package.
+3. Read the payment instructions.
+4. Transfer the required amount directly to the displayed bank account.
+5. Send payment evidence to the Media Department through the configured contact channel.
+6. Wait for manual confirmation.
+
+The Super Admin will independently check the bank account and the customer's payment evidence.
+
+After confirming the payment, the Super Admin records the payment as confirmed in the administrative dashboard.
+
+Only after confirmation can an access code be generated against that payment.
+
+### 1.3 Access-code generation
+
+The Super Admin must be able to generate unique access codes manually from the admin dashboard.
+
+The system must support:
+
+- Generating one access code.
+- Generating multiple access codes in a batch.
+- Associating each code with a confirmed payment.
+- Associating each code with a greeting-card package.
+- Recording the customer's name.
+- Recording the generation date and time.
+- Recording the administrator who generated the code.
+- Recording when the code was issued to the customer.
+
+The Super Admin will manually copy and send the generated code to the customer.
+
+Do not implement automatic code delivery through email, SMS or WhatsApp.
+
+### 1.4 One-time code redemption — CRITICAL REQUIREMENT
+
+Every access code must be usable only once.
+
+A successful greeting submission permanently consumes the code.
+
+The expected behaviour is:
+
+1. Customer receives an unused access code.
+2. Customer visits the website.
+3. Customer selects "I Have an Access Code".
+4. Customer enters the code.
+5. Server verifies that the code exists, is valid, has not expired, has not been revoked and has not previously been redeemed.
+6. Customer is allowed to complete the greeting form.
+7. Customer previews the greeting.
+8. Customer submits the greeting.
+9. The server saves the greeting successfully.
+10. The server marks the associated code as REDEEMED.
+11. The code can never be used again.
+
+If the customer attempts to use the same code again, display a clear message:
+
+"This access code has already been used. Each access code can only be used once."
+
+IMPORTANT:
+
+- Do not consume a code merely because someone enters it.
+- Do not consume a code when someone opens the greeting form.
+- Do not consume a code when someone previews a greeting.
+- Consume the code only after a successful greeting submission.
+- If the greeting submission fails, the code must remain unused.
+- Two people must never be able to redeem the same code simultaneously.
+- Once successfully redeemed, the code must remain permanently unavailable for further use.
+- An administrator may revoke an unused code, but must not reactivate a redeemed code.
+
+The Super Admin must be able to generate new codes whenever required, subject to the payment and package rules.
+
+Do not automatically reuse, recycle or reactivate previously generated codes.
+
+---
+
+# 2. PUBLIC WEBSITE — OPEN ACCESS FOR EVERYONE
+
+The public website URL will be shared with everyone who may want to purchase a greeting card.
+
+Therefore, the homepage must be publicly accessible without requiring registration, login or an access code.
+
+Do not put the entire website behind an access-code verification page.
+
+The public homepage must provide all information required for someone who has not paid yet.
+
+### 2.1 Homepage structure
+
+Create a professional, visually appealing homepage containing:
+
+**A. Header and navigation**
+
+- PMC’26 logo.
+- Home.
+- About.
+- Packages.
+- How It Works.
+- Contact.
+- A clearly visible "I Have an Access Code" button.
+
+**B. Hero section**
+
+Main heading:
+
+"Make Someone's PMC’26 Experience More Memorable."
+
+Supporting text:
+
+"Send a thoughtful, personalised digital greeting to someone special. Celebrate friendship, appreciation and memorable moments from PMC’26 with a greeting designed to make someone feel remembered."
+
+Primary button:
+
+"Explore Greeting Packages"
+
+Secondary button:
+
+"I Have an Access Code"
+
+Use the uploaded official PMC logo without changing its original identity.
+
+**C. About the service**
+
+Explain that the Digital Greeting Card Platform is an initiative of the PMC’26 Media Department that allows individuals to send personalised digital greetings to campers, friends, family members and other participants.
+
+**D. Available greeting-card packages**
+
+Display all available packages created by the Super Admin.
+
+Each package should display:
+
+- Package name.
+- Short description.
+- Price.
+- Package features.
+- Any applicable limits or conditions.
+- A clear purchase instruction.
+
+Prices and package information must come from the database.
+
+Do not hardcode package prices into the frontend.
+
+If the Super Admin creates, updates, deactivates or changes a package, the public website must reflect the changes automatically.
+
+Allow the Super Admin to determine the number of greeting submissions included in a package if the business rules require it. The default rule is one successful greeting submission per access code.
+
+**E. How it works**
+
+Show a simple explanation:
+
+1. Choose a greeting-card package.
+2. Make payment to the Media Department's bank account.
+3. Send your payment evidence to the provided contact channel.
+4. Wait for payment confirmation.
+5. Receive your unique access code from the Media Department.
+6. Return to this website and enter your access code.
+7. Personalise and submit your greeting.
+
+Make it clear that access codes are issued manually after payment confirmation.
+
+**F. Bank transfer information**
+
+Display the bank details configured by the Super Admin:
+
+- Bank name.
+- Account name.
+- Account number.
+- Payment instructions.
+- Required payment reference, if applicable.
+
+Provide a copy-account-number button.
+
+Bank information must be managed from the admin dashboard.
+
+Do not place sensitive administrative information on the public page.
+
+**G. Payment evidence submission instructions**
+
+Display a clear instruction telling customers where to send payment evidence.
+
+The contact method must be configurable by the Super Admin.
+
+It may be a WhatsApp contact, email address or another approved channel.
+
+Do not assume a final contact number or email address.
+
+If no contact channel has been configured, display a suitable administrative message rather than an invented contact detail.
+
+**H. Access-code section**
+
+Display a prominent section:
+
+"Already Made Your Payment?"
+
+"Have you received your access code from the PMC’26 Media Department? Continue to create your personalised greeting."
+
+Button:
+
+"I Have an Access Code"
+
+This button opens the code-verification page.
+
+**I. Footer**
+
+Include:
+
+- PMC’26 Digital Greeting Card Platform.
+- National Muslim Children Camping Programme (NMCCP 2026).
+- Media Department.
+- Contact information configured by the Super Admin.
+- Copyright information.
+- Privacy notice.
+- Terms and conditions.
+
+---
+
+# 3. CUSTOMER ACCESS-CODE AND GREETING EXPERIENCE
+
+Create a separate, clean customer experience for people who already have a valid access code.
+
+### 3.1 Access-code verification page
+
+Page heading:
+
+"Enter Your Access Code"
+
+Supporting text:
+
+"Enter the unique access code provided by the PMC’26 Media Department to continue."
+
+Input:
+
+- Access code.
+
+Button:
+
+"Verify Code"
+
+The server must verify the code securely.
+
+Possible responses:
+
+- Valid and unused: allow the customer to continue.
+- Invalid: show a generic invalid-code message.
+- Already redeemed: explain that the code has already been used.
+- Revoked: explain that the code is no longer valid.
+- Expired: explain that the code has expired.
+- Temporarily unavailable: show a safe system message.
+
+Never expose internal database information or sensitive code records.
+
+### 3.2 Secure redemption session
+
+After successful verification, create a secure, short-lived redemption session.
+
+The session must:
+
+- Be generated server-side.
+- Be linked to the verified access code.
+- Have a configurable expiry.
+- Be protected against tampering.
+- Not expose the raw access code unnecessarily.
+- Be invalidated after successful submission.
+- Not allow a customer to bypass the server-side verification process.
+
+The access code itself must not be treated as permanent authentication.
+
+### 3.3 Greeting form
+
+After successful verification, display a professional greeting form.
+
+Required fields:
+
+1. Sender's full name.
+2. Recipient's full name.
+3. Greeting message.
+
+Optional fields may include:
+
+- Sender's group or camp identity.
+- Recipient's group or camp identity.
+- Additional approved greeting details.
+
+Do not collect unnecessary personal information.
+
+The greeting message should have a reasonable maximum character limit, configured by the Super Admin.
+
+Display a live character counter.
+
+Validate all required fields.
+
+### 3.4 Greeting preview
+
+Before submission, allow the customer to preview the greeting.
+
+The preview must display:
+
+- Sender's name.
+- Recipient's name.
+- Complete greeting message.
+- PMC’26 branding.
+- A professional digital greeting-card presentation.
+
+The customer should be able to return to the form and edit the message before final submission.
+
+Do not consume the code during preview.
+
+### 3.5 Final submission
+
+Display a final confirmation step:
+
+"Are you sure you want to submit this greeting? Each access code can only be used once."
+
+When confirmed:
+
+- Send the submission securely to the backend.
+- Validate the redemption session.
+- Confirm the code is still unused.
+- Save the greeting.
+- Mark the code as redeemed.
+- Record the redemption date and time.
+- Invalidate the redemption session.
+- Record the relevant activity.
+
+These operations must happen atomically in one database transaction or an equivalently reliable server-side operation.
+
+If the greeting cannot be saved, the code must not be consumed.
+
+After success, display:
+
+"Your greeting has been submitted successfully!"
+
+"Thank you for making someone's PMC’26 experience more memorable."
+
+Do not display the raw access code again.
+
+---
+
+# 4. ADMINISTRATIVE DASHBOARD
+
+Create a completely separate administrative interface.
+
+Suggested route:
+
+/admin
+
+The dashboard must be protected by Supabase authentication and server-side role checks.
+
+There must be no public admin registration.
+
+### 4.1 Administrative roles
+
+Implement two roles:
+
+**SUPER ADMIN**
+
+The Super Admin has complete control over the platform.
+
+Permissions:
+
+- Access all dashboard sections.
+- View all payments.
+- Create payment records.
+- Confirm or reject payments.
+- Generate access codes.
+- Generate batches of access codes.
+- Revoke unused codes.
+- Manage packages and prices.
+- Manage bank details.
+- Manage payment instructions.
+- Manage customer contact channels.
+- View all greetings.
+- Update greeting processing statuses.
+- View reports and analytics.
+- Export records.
+- Manage administrators.
+- View activity logs.
+- Configure platform settings.
+
+**ADMIN**
+
+The Admin has permissions assigned by the Super Admin.
+
+The Super Admin must be able to control whether an Admin can:
+
+- View dashboard statistics.
+- View payment records.
+- Create payment records.
+- Confirm or reject payments.
+- Generate access codes.
+- View access codes and their statuses.
+- View greetings.
+- Update greeting statuses.
+- Export permitted reports.
+
+An Admin must never be able to perform actions outside their assigned permissions.
+
+Do not rely on frontend visibility alone for access control.
+
+Every privileged operation must be checked on the server.
+
+### 4.2 Dashboard overview
+
+Create a professional dashboard with live database statistics.
+
+Display:
+
+- Total payment records.
+- Total confirmed payments.
+- Total amount confirmed.
+- Total pending payments.
+- Total rejected payments.
+- Total generated access codes.
+- Total unused codes.
+- Total redeemed codes.
+- Total revoked codes.
+- Total expired codes.
+- Total greetings received.
+- New greetings.
+- Reviewed greetings.
+- Processed greetings.
+
+All figures must be calculated from actual database records.
+
+Do not use fake numbers, hardcoded statistics or sample data in production.
+
+Include charts and visual summaries where useful.
+
+### 4.3 Payment management
+
+Create a payment management section.
+
+The Super Admin must be able to manually record payments.
+
+Payment fields:
+
+- Customer's full name.
+- Customer's contact information, if needed.
+- Selected package.
+- Amount paid.
+- Payment date.
+- Payment reference or transaction description.
+- Payment channel.
+- Payment evidence reference or notes.
+- Verification status.
+- Administrator who recorded the payment.
+- Administrator who confirmed or rejected it.
+- Confirmation date.
+
+Payment statuses:
+
+- Pending Confirmation.
+- Confirmed.
+- Rejected.
+
+Payment workflow:
+
+1. Admin or Super Admin records a payment.
+2. Payment is initially pending confirmation.
+3. Super Admin independently verifies the bank transaction.
+4. Super Admin confirms or rejects the payment.
+5. Only confirmed payments become eligible for access-code generation.
+
+The application must prevent code generation against an unconfirmed or rejected payment.
+
+Support:
+
+- Search.
+- Filtering.
+- Sorting.
+- Pagination.
+- Viewing individual records.
+- Editing permitted information.
+- Exporting payment records.
+
+Record changes in the activity log.
+
+### 4.4 Package management
+
+Create a package management section.
+
+The Super Admin must be able to:
+
+- Create packages.
+- Edit packages.
+- Change package prices.
+- Add descriptions.
+- Add package features.
+- Activate or deactivate packages.
+- Set the number of submissions or codes covered by a package, if applicable.
+- Set package availability.
+
+Each package should have:
+
+- Unique ID.
+- Name.
+- Description.
+- Price.
+- Features.
+- Status.
+- Creation date.
+- Last updated date.
+
+Use database-driven package management.
+
+Do not hardcode prices or package information.
+
+Existing payment records must preserve the package and amount agreed at the time of payment. Updating a package must not silently change historical payment records.
+
+### 4.5 Bank account and payment settings
+
+Create a settings page for the Super Admin.
+
+Allow editing of:
+
+- Bank name.
+- Account name.
+- Account number.
+- Payment instructions.
+- Payment reference instructions.
+- Payment evidence submission channel.
+- WhatsApp contact, where configured.
+- Email contact, where configured.
+- General customer support information.
+
+Changes must immediately update the public website.
+
+Protect settings with appropriate administrative permissions.
+
+### 4.6 Access-code management
+
+This is one of the most important sections.
+
+Create a dedicated access-code management interface.
+
+The Super Admin must be able to:
+
+- Generate one code.
+- Generate multiple codes.
+- Select the associated confirmed payment.
+- Select the associated package.
+- Associate the customer's name.
+- Set an expiry date, if required.
+- View code status.
+- Search and filter codes.
+- Revoke unused codes.
+- View redemption dates.
+- View the related greeting submission.
+- View which administrator generated the code.
+
+Code statuses:
+
+- Generated.
+- Issued.
+- Redeemed.
+- Revoked.
+- Expired.
+
+The Super Admin must be able to record when a code was manually sent to the customer.
+
+The system must distinguish between a code being generated and being issued.
+
+### 4.7 Code generation requirements
+
+Generate secure, unique and unpredictable access codes using a cryptographically secure random generator on the server.
+
+Suggested human-readable format:
+
+PMC26-XXXX-XXXX
+
+The final implementation must use sufficient randomness to prevent guessing.
+
+Requirements:
+
+- Every code must be unique.
+- Do not use sequential numbers.
+- Do not use predictable timestamps as codes.
+- Do not generate codes in frontend JavaScript.
+- Do not expose the code-generation secret.
+- Store a secure cryptographic hash of each code in the database rather than storing the raw code in plaintext.
+- Compare entered codes securely against their stored hashes.
+- Prevent duplicate issuance for the same payment unless an authorised replacement process is followed.
+- Record every generation and revocation action.
+
+Display the raw code to the authorised Super Admin immediately after generation so it can be copied and manually sent.
+
+Because only the hash is stored, the raw code should not be retrievable later.
+
+Provide a warning:
+
+"Copy this access code now. For security, the complete code will not be displayed again."
+
+For batch generation, show the raw codes once in a secure generation result screen, with a copy function and an export option restricted to authorised users.
+
+Never expose raw codes in public API responses, ordinary logs or analytics.
+
+### 4.8 One-time redemption enforcement
+
+The database and backend must guarantee that a code can only be redeemed once.
+
+Implement atomic server-side redemption.
+
+A code must not be consumed until the greeting has been saved successfully.
+
+Use database transactions, row locking or equivalent concurrency protection.
+
+A second redemption attempt must fail even if two requests arrive simultaneously.
+
+A redeemed code cannot be reset to unused by an administrator.
+
+A new code must be generated if a replacement is authorised and the business rules permit it.
+
+---
+
+# 5. GREETING MANAGEMENT
+
+Create a dedicated Greeting Inbox for administrators.
+
+Display submitted greetings in a clean, searchable table.
+
+Fields:
+
+- Greeting ID.
+- Sender's full name.
+- Recipient's full name.
+- Greeting message.
+- Associated package.
+- Associated access-code reference.
+- Submission date and time.
+- Greeting status.
+
+Greeting statuses:
+
+- New.
+- Reviewed.
+- Processed.
+
+The Super Admin and permitted Admins should be able to:
+
+- View the complete greeting.
+- Search by sender.
+- Search by recipient.
+- Search greeting content.
+- Filter by date.
+- Filter by status.
+- Sort records.
+- Update greeting status.
+- Copy greeting content.
+- Print a greeting.
+- Export records as CSV.
+
+Preserve the original submitted greeting message.
+
+Do not silently rewrite, edit or remove customer messages.
+
+If administrative annotations are required, store them separately from the original greeting.
+
+Display the greeting in a readable, print-friendly format.
+
+---
+
+# 6. CAMPER AND CUSTOMER RECORDS
+
+Create a section for managing customer and camper information.
+
+Where appropriate, link records to:
+
+- Payment records.
+- Access codes.
+- Greeting submissions.
+
+Avoid collecting unnecessary personal information.
+
+Support:
+
+- Search.
+- Filtering.
+- Viewing related records.
+- Updating permitted customer information.
+- Exporting permitted records.
+
+Do not create duplicate customer records unnecessarily.
+
+Use reliable record relationships and database constraints.
+
+---
+
+# 7. REPORTS AND EXPORTS
+
+Create an administrative reporting section.
+
+Reports should include:
+
+- Payment summary.
+- Confirmed revenue.
+- Pending payments.
+- Rejected payments.
+- Codes generated.
+- Codes issued.
+- Unused codes.
+- Redeemed codes.
+- Revoked codes.
+- Expired codes.
+- Greeting submissions.
+- Greeting statuses.
+- Package performance.
+
+Allow filtering by date range and package.
+
+Provide CSV export for authorised administrators.
+
+Ensure exported data respects role permissions.
+
+Display currency in Nigerian Naira (₦).
+
+Use proper number formatting.
+
+---
+
+# 8. ACTIVITY LOGS AND AUDIT TRAIL
+
+Create an activity log system.
+
+Record important administrative and system actions, including:
+
+- Admin login events where appropriate.
+- Payment creation.
+- Payment confirmation.
+- Payment rejection.
+- Package creation.
+- Package updates.
+- Bank-detail changes.
+- Access-code generation.
+- Access-code issuance.
+- Access-code revocation.
+- Greeting submission.
+- Greeting status updates.
+- Admin creation.
+- Admin permission changes.
+- Important settings updates.
+
+Each activity should contain:
+
+- Activity ID.
+- Actor/admin ID, where applicable.
+- Action type.
+- Relevant record type.
+- Relevant record ID.
+- Timestamp.
+- Safe metadata describing the action.
+
+Do not store passwords, raw access codes, authentication tokens or other secrets in logs.
+
+Activity logs must be protected from unauthorised modification.
+
+---
+
+# 9. DATABASE ARCHITECTURE
+
+Use Supabase PostgreSQL as the primary database.
+
+Design a proper relational database with foreign keys, indexes, constraints and secure access policies.
+
+Suggested tables:
+
+### admin_profiles
+
+Fields:
+
+- id.
+- auth_user_id.
+- full_name.
+- email.
+- role.
+- permissions.
+- is_active.
+- created_at.
+- updated_at.
+
+### card_packages
+
+Fields:
+
+- id.
+- name.
+- description.
+- price.
+- features.
+- submission_limit.
+- status.
+- created_at.
+- updated_at.
+
+### payment_records
+
+Fields:
+
+- id.
+- customer_name.
+- customer_contact.
+- package_id.
+- package_name_snapshot.
+- amount_paid.
+- currency.
+- payment_date.
+- payment_reference.
+- payment_channel.
+- evidence_reference.
+- notes.
+- status.
+- recorded_by.
+- verified_by.
+- verified_at.
+- created_at.
+- updated_at.
+
+### access_codes
+
+Fields:
+
+- id.
+- payment_id.
+- package_id.
+- customer_name.
+- code_hash.
+- status.
+- generated_by.
+- generated_at.
+- issued_at.
+- expires_at.
+- redeemed_at.
+- revoked_at.
+- created_at.
+- updated_at.
+
+Do not store raw access codes in this table.
+
+### campers
+
+Fields:
+
+- id.
+- full_name.
+- contact_information, if required.
+- group_information, if required.
+- created_at.
+- updated_at.
+
+### greetings
+
+Fields:
+
+- id.
+- sender_name.
+- recipient_name.
+- greeting_message.
+- sender_group, if enabled.
+- recipient_group, if enabled.
+- access_code_id.
+- package_id.
+- camper references, if applicable.
+- status.
+- submitted_at.
+- updated_at.
+
+Add a unique constraint to ensure an access-code record cannot be linked to more than one successful greeting submission.
+
+### redemption_sessions
+
+Fields:
+
+- id.
+- access_code_id.
+- secure_session_token_hash.
+- created_at.
+- expires_at.
+- consumed_at.
+- invalidated_at.
+
+Never store raw session tokens.
+
+### activity_logs
+
+Fields:
+
+- id.
+- actor_id.
+- action.
+- entity_type.
+- entity_id.
+- metadata.
+- created_at.
+
+### platform_settings
+
+Fields:
+
+- id.
+- setting_key.
+- setting_value.
+- updated_by.
+- updated_at.
+
+Store configuration in a controlled and validated way.
+
+You may introduce additional tables when technically necessary, but do not remove the functionality required above.
+
+Use:
+
+- UUID primary keys.
+- Appropriate foreign keys.
+- Unique constraints.
+- Database indexes.
+- Check constraints.
+- Appropriate numeric types for money.
+- UTC timestamps.
+- Consistent created_at and updated_at fields.
+
+Display timestamps to users in the Africa/Lagos timezone.
+
+Keep historical payment and package information consistent.
+
+---
+
+# 10. BACKEND AND BUSINESS LOGIC
+
+Implement all sensitive operations on the server.
+
+The frontend must never be trusted to determine:
+
+- Whether a payment is confirmed.
+- Whether a code is valid.
+- Whether a code has expired.
+- Whether a code has already been used.
+- Whether an administrator has permission.
+- Whether a greeting submission should consume a code.
+
+Create secure backend functions or PostgreSQL RPC functions for:
+
+1. Recording a payment.
+2. Confirming a payment.
+3. Rejecting a payment.
+4. Generating a single access code.
+5. Generating a batch of access codes.
+6. Revoking an unused code.
+7. Verifying an access code.
+8. Creating a redemption session.
+9. Submitting a greeting.
+10. Atomically redeeming a code.
+11. Updating greeting status.
+12. Managing packages.
+13. Managing bank details.
+14. Managing administrators and permissions.
+15. Generating reports.
+
+Every function must validate its inputs and enforce its permissions.
+
+Never rely on frontend-only validation.
+
+---
+
+# 11. SECURITY REQUIREMENTS
+
+Security is a core requirement.
+
+Build the application with a strong security-first architecture.
+
+### Authentication
+
+Use Supabase Auth for administrator authentication.
+
+Support secure email/password login.
+
+Do not create public administrator registration.
+
+Use a secure Super Admin provisioning process.
+
+Do not hardcode administrator passwords.
+
+### Role-based access control
+
+Implement role and permission checks on the server.
+
+Super Admin permissions must not be assignable by ordinary Admins.
+
+Prevent users from modifying their own roles or permissions.
+
+### Row Level Security
+
+Enable and configure Supabase Row Level Security on all relevant tables.
+
+Public users must not have unrestricted access to administrative records.
+
+Public users must not be able to:
+
+- Read payment records.
+- Read raw or hashed access-code records.
+- Generate access codes.
+- Confirm payments.
+- Change package prices.
+- Read administrator information.
+- Modify greetings submitted by other users.
+- Access activity logs.
+- Change platform settings.
+
+Use secure server-side functions for public code verification and greeting submission.
+
+### Secrets
+
+Never expose:
+
+- Supabase service-role keys.
+- Database passwords.
+- Server secrets.
+- Code-generation secrets.
+- Private authentication tokens.
+
+Keep secrets in server-side environment variables.
+
+Never place privileged keys in Vite frontend variables.
+
+### Access-code protection
+
+- Use cryptographically secure randomness.
+- Hash codes before database storage.
+- Limit verification attempts.
+- Apply rate limiting.
+- Prevent brute-force guessing.
+- Avoid revealing whether a guessed code partially matches a valid code.
+- Use short-lived redemption sessions.
+- Enforce single-use redemption at the database level.
+- Record security-relevant events.
+
+### Input security
+
+- Validate all form fields.
+- Set reasonable message-length limits.
+- Sanitize and safely render user-provided content.
+- Prevent SQL injection.
+- Prevent cross-site scripting.
+- Use safe error handling.
+- Avoid exposing internal stack traces.
+- Protect against replay attacks.
+- Apply secure session handling.
+
+### Payment integrity
+
+Only authorised administrators may confirm payment.
+
+Code generation must require a confirmed payment.
+
+Record the administrator who confirmed the payment.
+
+Do not allow customers to mark their own payments as confirmed.
+
+---
+
+# 12. TECHNOLOGY STACK
+
+Use the following stack unless a genuine technical limitation requires a justified alternative.
+
+Frontend:
+
+- React.
+- TypeScript.
+- Vite.
+- Tailwind CSS.
+- Lucide React icons.
+
+Backend and database:
+
+- Supabase PostgreSQL.
+- Supabase Auth.
+- Supabase Row Level Security.
+- Supabase Edge Functions and/or secure PostgreSQL RPC functions.
+
+Hosting:
+
+- Vercel for frontend hosting.
+- Supabase for database, authentication and backend services.
+
+Use a clean, maintainable project structure.
+
+Separate frontend components, services, backend operations, validation schemas, types and utilities.
+
+Use reusable components and clear naming conventions.
+
+Avoid unnecessary libraries.
+
+Use stable, compatible package versions.
+
+---
+
+# 13. UI/UX AND VISUAL DESIGN
+
+The application must look like a professionally designed digital service created by an experienced product designer.
+
+Do not make it look like a generic AI-generated dashboard.
+
+Avoid excessive gradients, glowing effects, random decorative elements, oversized typography and unnecessary animations.
+
+Prioritise:
+
+- Professional layout.
+- Clear information hierarchy.
+- Consistent spacing.
+- Good typography.
+- Readability.
+- Accessible contrast.
+- Meaningful icons.
+- Responsive layouts.
+- Simple and intuitive navigation.
+- Consistent button styles.
+- Clear feedback and loading states.
+
+### Brand identity
+
+The application is for PMC’26.
+
+Use the official logo that I will upload separately.
+
+IMPORTANT LOGO INSTRUCTIONS:
+
+- Use the uploaded PMC logo exactly as provided.
+- Do not recreate it.
+- Do not redraw it.
+- Do not distort it.
+- Do not change its proportions.
+- Do not add effects that damage its identity.
+- Preserve its original visual identity.
+
+Build the rest of the interface around the logo's visual identity.
+
+Use a restrained, professional colour palette suitable for an Islamic camping programme and a formal digital service.
+
+Do not use inappropriate imagery or visual elements.
+
+Avoid imagery that conflicts with the programme's Islamic values.
+
+### Public website design
+
+The public website should feel welcoming, trustworthy and modern.
+
+It must be easy to understand, especially for people using mobile phones.
+
+### Admin dashboard design
+
+Create a professional dashboard with:
+
+- Sidebar navigation on desktop.
+- Responsive navigation on mobile.
+- Summary statistics.
+- Data tables.
+- Search and filters.
+- Clear action buttons.
+- Confirmation dialogs.
+- Notification feedback.
+- Loading indicators.
+- Empty states.
+- Error states.
+
+### Accessibility and responsiveness
+
+Support:
+
+- Desktop.
+- Laptop.
+- Tablet.
+- Mobile.
+
+Use semantic HTML.
+
+Ensure form labels are accessible.
+
+Ensure keyboard navigation works.
+
+Make tables usable on small screens.
+
+---
+
+# 14. REQUIRED APPLICATION ROUTES
+
+Create suitable routes, including:
+
+Public:
+
+- /
+- /about
+- /packages
+- /how-it-works
+- /contact
+- /access-code
+- /greeting
+- /greeting/preview
+- /submission-success
+- /privacy
+- /terms
+
+Admin:
+
+- /admin/login
+- /admin
+- /admin/payments
+- /admin/packages
+- /admin/access-codes
+- /admin/greetings
+- /admin/campers
+- /admin/reports
+- /admin/administrators
+- /admin/activity-logs
+- /admin/settings
+
+Protect every administrative route.
+
+Do not rely on route hiding alone; enforce authentication and permissions on the server.
+
+---
+
+# 15. ERROR HANDLING AND USER EXPERIENCE
+
+Implement clear and helpful error messages.
+
+Examples:
+
+Invalid access code:
+"The access code you entered is not valid. Please check it and try again."
+
+Already redeemed:
+"This access code has already been used. Each access code can only be used once."
+
+Expired code:
+"This access code has expired. Please contact the PMC’26 Media Department for assistance."
+
+Revoked code:
+"This access code is no longer active. Please contact the Media Department."
+
+Submission failure:
+"Your greeting could not be submitted. Please try again. Your access code has not been used."
+
+Successful submission:
+"Your greeting has been submitted successfully. Thank you for being part of PMC’26."
+
+Also implement:
+
+- Network error handling.
+- Database error handling.
+- Authentication error handling.
+- Permission error handling.
+- Empty states.
+- Loading states.
+- Form validation feedback.
+- Safe retry behaviour.
+
+Never show raw technical errors to public users.
+
+---
+
+# 16. TESTING REQUIREMENTS
+
+Do not consider the project complete merely because the homepage loads.
+
+Write and execute meaningful tests.
+
+### Public website tests
+
+- Homepage loads without authentication.
+- Packages load from the database.
+- Bank details load correctly.
+- Payment instructions display correctly.
+- Contact information updates dynamically.
+- Access-code navigation works.
+
+### Payment tests
+
+- Payment can be recorded.
+- Payment begins as pending.
+- Only authorised administrators can confirm payment.
+- Rejected payments cannot generate codes.
+- Unconfirmed payments cannot generate codes.
+- Confirmed payment information is preserved.
+
+### Access-code tests
+
+- A code can be generated successfully.
+- Generated codes are unique.
+- Codes are unpredictable.
+- Codes are linked to the correct payment and package.
+- Invalid codes are rejected.
+- Expired codes are rejected.
+- Revoked codes are rejected.
+- Valid unused codes are accepted.
+- A redeemed code cannot be used again.
+- An administrator cannot reactivate a redeemed code.
+- A new code can be generated when authorised.
+
+### One-time redemption tests
+
+Test these scenarios carefully:
+
+1. Customer verifies a valid code but leaves without submitting. The code remains unused.
+2. Customer previews a greeting. The code remains unused.
+3. Customer submits a valid greeting successfully. The code becomes redeemed.
+4. Customer tries to reuse the redeemed code. The request is rejected.
+5. Greeting submission fails. The code remains unused.
+6. Two simultaneous requests attempt to redeem the same code. Only one may succeed.
+7. A redemption session expires. The customer must verify again.
+8. A revoked code cannot be redeemed.
+
+### Admin tests
+
+- Super Admin can access permitted sections.
+- Admin cannot access Super Admin-only functions.
+- Permissions are enforced server-side.
+- Unauthenticated visitors cannot access admin pages.
+- Admin management works.
+- Activity logs are created.
+
+### Security tests
+
+- RLS policies work.
+- Public users cannot read private records.
+- Privileged secrets are not exposed in frontend bundles.
+- Input validation works.
+- Rate limiting works.
+- Users cannot manipulate payment statuses.
+- Users cannot bypass one-time code redemption.
+
+### UI tests
+
+- Desktop layout works.
+- Mobile layout works.
+- Forms are usable.
+- Buttons work.
+- Search and filtering work.
+- Export functions work.
+- No dead links or dead buttons.
+- No major console errors.
+
+Provide a clear test report showing what passed and what failed.
+
+Do not claim that tests passed unless they were actually executed.
+
+---
+
+# 17. DEPLOYMENT AND PROJECT DOCUMENTATION
+
+Prepare the project for deployment on Vercel and Supabase.
+
+Provide:
+
+1. Complete frontend source code.
+2. Complete backend source code.
+3. Database schema.
+4. All SQL migrations.
+5. RLS policies.
+6. Database functions.
+7. Edge Functions, where used.
+8. Environment variable example file.
+9. README documentation.
+10. Setup instructions.
+11. Super Admin provisioning instructions.
+12. Deployment instructions.
+13. Testing instructions.
+14. Security notes.
+15. Maintenance instructions.
+
+Use environment variables for configuration.
+
+Provide an `.env.example` file with placeholder values only.
+
+Never include real secrets in the repository.
+
+Explain how to:
+
+- Create the Supabase project.
+- Configure authentication.
+- Run database migrations.
+- Deploy backend functions.
+- Configure Vercel environment variables.
+- Deploy the frontend.
+- Provision the first Super Admin securely.
+- Test the live deployment.
+
+Do not assume migrations have been applied successfully.
+
+Verify database objects and deployment configuration.
+
+---
+
+# 18. DEVELOPMENT WORKFLOW — FOLLOW THIS ORDER
+
+Build the application in a structured way.
+
+### PHASE 1: PROJECT FOUNDATION
+
+- Initialise the React and TypeScript project.
+- Configure Tailwind CSS.
+- Configure routing.
+- Configure Supabase.
+- Establish the project folder structure.
+- Build the responsive public and admin layouts.
+
+### PHASE 2: DATABASE AND SECURITY
+
+- Design database tables.
+- Create SQL migrations.
+- Add constraints and indexes.
+- Enable RLS.
+- Create server-side role checks.
+- Create secure backend functions.
+- Configure authentication and Super Admin provisioning.
+
+### PHASE 3: PUBLIC WEBSITE
+
+- Build the homepage.
+- Build package listing.
+- Build payment instructions.
+- Build bank details section.
+- Build contact section.
+- Build access-code entry.
+
+### PHASE 4: PAYMENT AND CODE MANAGEMENT
+
+- Build manual payment recording.
+- Build payment confirmation.
+- Build package management.
+- Build secure code generation.
+- Build batch generation.
+- Build code issuance tracking.
+- Build revocation and expiry handling.
+
+### PHASE 5: GREETING SUBMISSION
+
+- Build access-code verification.
+- Build redemption sessions.
+- Build greeting form.
+- Build live preview.
+- Build atomic greeting submission.
+- Enforce one-time code redemption.
+
+### PHASE 6: ADMIN DASHBOARD
+
+- Build overview statistics.
+- Build payment management.
+- Build package management.
+- Build access-code management.
+- Build greeting inbox.
+- Build camper records.
+- Build reports.
+- Build administrator management.
+- Build settings.
+- Build activity logs.
+
+### PHASE 7: TESTING
+
+- Run all relevant tests.
+- Fix all critical issues.
+- Verify security.
+- Verify one-time redemption.
+- Verify role permissions.
+- Verify database operations.
+- Verify mobile responsiveness.
+
+### PHASE 8: DEPLOYMENT
+
+- Prepare production configuration.
+- Generate migrations.
+- Prepare environment variables.
+- Deploy backend and frontend.
+- Verify live functionality.
+- Document setup and maintenance.
+
+---
+
+# 19. IMPORTANT DEVELOPMENT INSTRUCTIONS
+
+Follow these rules throughout development.
+
+1. Do not omit any major requirement in this prompt.
+2. Do not replace real backend functionality with mock data.
+3. Do not build a frontend-only dashboard.
+4. Do not hardcode package prices.
+5. Do not hardcode bank details.
+6. Do not add payment gateways.
+7. Do not automatically verify bank transfers.
+8. Do not automatically send access codes.
+9. Do not require an access code to view the public homepage.
+10. Do not allow a code to be redeemed more than once.
+11. Do not consume a code before a successful greeting submission.
+12. Do not store raw access codes in the database.
+13. Do not expose privileged secrets in frontend code.
+14. Do not allow public administrator registration.
+15. Do not rely on frontend-only role checks.
+16. Do not use fake dashboard statistics.
+17. Do not create non-functional buttons.
+18. Do not leave important sections as placeholders.
+19. Do not silently ignore failed database operations.
+20. Do not claim successful deployment or testing without verification.
+
+If a technical requirement cannot be implemented exactly as specified, explain the limitation and provide a secure alternative before proceeding.
+
+When a configuration value is not yet known, create a secure, editable administrative setting instead of inventing the value.
+
+---
+
+# 20. FINAL ACCEPTANCE CRITERIA
+
+The project will only be considered complete when all of the following work:
+
+- Anyone can open the public website without logging in.
+- Visitors can view packages and prices.
+- Visitors can view bank account details and payment instructions.
+- Visitors can find the configured channel for submitting payment evidence.
+- Customers can make payments outside the website.
+- Administrators can manually record and confirm payments.
+- Only confirmed payments can qualify for code generation.
+- Super Admin can generate unique access codes.
+- Super Admin can generate multiple codes.
+- Super Admin can manually issue codes to customers.
+- Customers can verify their access codes.
+- Customers can enter sender and recipient names.
+- Customers can write and preview greetings.
+- Customers can submit greetings.
+- Each successful greeting submission permanently consumes its code.
+- A consumed code cannot be reused.
+- Failed submissions do not consume codes.
+- Simultaneous redemption attempts cannot consume the same code twice.
+- Submitted greetings appear in the admin dashboard.
+- Administrators can manage greeting statuses.
+- Super Admin can manage packages and prices.
+- Super Admin can manage bank and payment information.
+- Super Admin can manage administrators and permissions.
+- Reports and exports work.
+- Activity logs work.
+- RLS and backend security are implemented.
+- The application is responsive.
+- The project has proper setup and deployment documentation.
+
+**THE FINAL OBJECTIVE**
+
+Deliver a secure, reliable, complete and professionally designed PMC’26 Digital Greeting Card Platform that the Media Department can use in a real operational environment.
+
+The platform must support a straightforward manual business process:
+
+**Public Website → Package Selection → External Bank Transfer → Manual Payment Confirmation → Unique Access-Code Generation → Manual Code Delivery → One-Time Code Verification → Personalised Greeting → Successful Submission → Permanent Code Redemption → Admin Greeting Inbox.**
+
+Build the complete application around this workflow.
+
+Prioritise correctness, security, maintainability, usability and a professional user experience over unnecessary visual effects or additional features.
+
+Do not stop after creating the homepage. Complete the entire system.
