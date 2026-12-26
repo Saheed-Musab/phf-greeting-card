@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import zlib from 'node:zlib';
-import { toPgSql } from '../server/db.js';
+import { normalizePemCertificates, preparePgConnectionString, resolveSslConfig, scrubDbError, toPgSql } from '../server/db.js';
 import { generateGreetingsPdfBuffer } from '../server/pdfGenerator.js';
 
 async function getFreePort(): Promise<number> {
@@ -425,5 +425,93 @@ describe('PMC26 Persistent Storage, Durable Sessions & PDF Greeting Card Export'
     );
     assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-');
     assert.equal(countPdfPages(buf), 1);
+  });
+
+  it('preparePgConnectionString strips conflicting SSL params when ca or rejectUnauthorized=false is set', () => {
+    const uri =
+      'postgresql://postgres.ref:SecretPass@aws-0-eu.pooler.supabase.com:6543/postgres?pgbouncer=true&sslmode=require&ssl=true&uselibpqcompat=true';
+    const strippedFallback = preparePgConnectionString(uri, { rejectUnauthorized: false });
+    assert.ok(!strippedFallback.includes('sslmode='), 'sslmode should be stripped when rejectUnauthorized is false');
+    assert.ok(!strippedFallback.includes('ssl='), 'ssl param should be stripped when rejectUnauthorized is false');
+    assert.ok(!strippedFallback.includes('uselibpqcompat='), 'uselibpqcompat should be stripped');
+    assert.ok(strippedFallback.includes('pgbouncer=true'), 'pgbouncer param should be preserved');
+
+    const strippedWithCa = preparePgConnectionString(uri, { ca: '-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----', rejectUnauthorized: true });
+    assert.ok(!strippedWithCa.includes('sslmode='), 'sslmode must be stripped so pg does not drop explicit ca option');
+    assert.ok(strippedWithCa.includes('pgbouncer=true'), 'pgbouncer param should be preserved');
+
+    const preserved = preparePgConnectionString(uri, { rejectUnauthorized: true });
+    assert.ok(preserved.includes('sslmode=require'), 'sslmode must be preserved when strict mode has no custom ca');
+  });
+
+  it('resolveSslConfig enforces strict verification when PG_SSL_CA is provided (escaped PEM and base64)', () => {
+    const prevCa = process.env.PG_SSL_CA;
+    const prevReject = process.env.PG_SSL_REJECT_UNAUTHORIZED;
+    const prevSsl = process.env.PG_SSL;
+    const samplePem = '-----BEGIN CERTIFICATE-----\nMIIBTESTCERT\n-----END CERTIFICATE-----';
+    const remoteUri = 'postgresql://postgres.ref:Secret@aws-0-eu.pooler.supabase.com:6543/postgres';
+
+    try {
+      delete process.env.PG_SSL;
+      delete process.env.PG_SSL_REJECT_UNAUTHORIZED;
+
+      // Single-line escaped \n PEM (common in Vercel env vars)
+      process.env.PG_SSL_CA = samplePem.replace(/\n/g, '\\n');
+      const cfgEscaped = resolveSslConfig(remoteUri);
+      assert.ok(cfgEscaped && typeof cfgEscaped === 'object');
+      assert.equal(cfgEscaped.rejectUnauthorized, true);
+      assert.equal(cfgEscaped.ca, samplePem);
+
+      // Base64-encoded PEM
+      process.env.PG_SSL_CA = Buffer.from(samplePem, 'utf8').toString('base64');
+      const cfgB64 = resolveSslConfig(remoteUri);
+      assert.ok(cfgB64 && typeof cfgB64 === 'object');
+      assert.equal(cfgB64.rejectUnauthorized, true);
+      assert.equal(cfgB64.ca, samplePem);
+
+      // Without PG_SSL_CA, honors PG_SSL_REJECT_UNAUTHORIZED explicitly
+      delete process.env.PG_SSL_CA;
+      process.env.PG_SSL_REJECT_UNAUTHORIZED = 'true';
+      const cfgStrict = resolveSslConfig(remoteUri);
+      assert.deepEqual(cfgStrict, { rejectUnauthorized: true });
+
+      process.env.PG_SSL_REJECT_UNAUTHORIZED = 'false';
+      const cfgEncryptedFallback = resolveSslConfig(remoteUri);
+      assert.deepEqual(cfgEncryptedFallback, { rejectUnauthorized: false });
+    } finally {
+      if (prevCa === undefined) delete process.env.PG_SSL_CA;
+      else process.env.PG_SSL_CA = prevCa;
+      if (prevReject === undefined) delete process.env.PG_SSL_REJECT_UNAUTHORIZED;
+      else process.env.PG_SSL_REJECT_UNAUTHORIZED = prevReject;
+      if (prevSsl === undefined) delete process.env.PG_SSL;
+      else process.env.PG_SSL = prevSsl;
+    }
+  });
+
+  it('normalizePemCertificates handles space-collapsed, double-escaped, and CRLF PEM strings', () => {
+    const body = 'MIIBTESTCERTDATA'.repeat(6);
+    const wrappedBody = body.match(/.{1,64}/g)!.join('\n');
+    const expected = `-----BEGIN CERTIFICATE-----\n${wrappedBody}\n-----END CERTIFICATE-----`;
+
+    // Space-collapsed single line (e.g., when a secret input strips newlines)
+    const spaceCollapsed = `-----BEGIN CERTIFICATE----- ${body} -----END CERTIFICATE-----`;
+    assert.equal(normalizePemCertificates(spaceCollapsed), expected);
+
+    // Double-escaped \\n
+    const doubleEscaped = `-----BEGIN CERTIFICATE-----\\\\n${body}\\\\n-----END CERTIFICATE-----`;
+    assert.equal(normalizePemCertificates(doubleEscaped), expected);
+
+    // CRLF endings
+    const crlf = `-----BEGIN CERTIFICATE-----\r\n${wrappedBody.replace(/\n/g, '\r\n')}\r\n-----END CERTIFICATE-----`;
+    assert.equal(normalizePemCertificates(crlf), expected);
+  });
+
+  it('scrubDbError redacts PostgreSQL connection URIs and inline passwords', () => {
+    const leaked = new Error('Connection failed for postgresql://postgres.abc:SuperSecret@host:6543/db password=TopSecret');
+    const safe = scrubDbError(leaked);
+    assert.ok(!safe.includes('SuperSecret'));
+    assert.ok(!safe.includes('TopSecret'));
+    assert.ok(safe.includes('[redacted-uri]'));
+    assert.ok(safe.includes('password=[redacted]'));
   });
 });

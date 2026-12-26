@@ -14,9 +14,11 @@ import {
   ensureInitialized,
   getDbEngine,
   getSafeConnectionMetadata,
+  getSafeTlsStatus,
   getSqliteDb,
   isPersistentStorage,
   runPostgresSchema,
+  scrubDbError,
   withTransaction,
 } from './server/db.js';
 import { PdfCardLayout, PdfGreetingRecord, generateGreetingsPdfBuffer } from './server/pdfGenerator.js';
@@ -920,8 +922,12 @@ async function requireAdmin(req: AuthenticatedRequest, res: Response, next: Next
     };
     req.sessionTokenHash = tokenHash;
     next();
-  } catch (err) {
-    console.error('Authentication check error:', err);
+  } catch (err: any) {
+    console.error('Authentication check error:', {
+      engine: getDbEngine(),
+      errorCode: err?.code || 'UNKNOWN',
+      errorMessage: scrubDbError(err),
+    });
     res.status(503).json({ error: 'Unable to verify authentication right now. Please try again.' });
   }
 }
@@ -1049,12 +1055,26 @@ export function createApiApp(): express.Express {
       await initializeAndMigrateDatabase();
       next();
     } catch (err: any) {
-      const safeErrMsg = String(err?.message || err || 'Unknown error').replace(/postgres(ql)?:\/\/\S+/gi, '[redacted]');
-      console.error('Database initialization error:', safeErrMsg);
+      const safeErrMsg = scrubDbError(err);
       const meta = getSafeConnectionMetadata();
-      const isAuthFailure = err?.code === '28P01';
-      const isInvalidUrl = err?.code === 'ERR_INVALID_URL' || meta.port === 'invalid';
-      const isConnRefused = err?.code === 'ECONNREFUSED' || err?.code === 'ENETUNREACH' || err?.code === 'EHOSTUNREACH';
+      const errCode = err?.code || 'UNKNOWN';
+      console.error('Database initialization error:', {
+        engine: meta.engine,
+        isPoolerHost: meta.isPoolerHost,
+        port: meta.port,
+        hasPoolerUsernameFormat: meta.hasPoolerUsernameFormat,
+        isPasswordWrappedInBrackets: meta.isPasswordWrappedInBrackets,
+        errorCode: errCode,
+        errorMessage: safeErrMsg,
+      });
+      const isAuthFailure = errCode === '28P01';
+      const isInvalidUrl = errCode === 'ERR_INVALID_URL' || meta.port === 'invalid';
+      const isConnRefused = errCode === 'ECONNREFUSED' || errCode === 'ENETUNREACH' || errCode === 'EHOSTUNREACH';
+      const isTlsError =
+        errCode === 'SELF_SIGNED_CERT_IN_CHAIN' ||
+        errCode === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' ||
+        errCode === 'DEPTH_ZERO_SELF_SIGNED_CERT' ||
+        errCode === 'CERT_HAS_EXPIRED';
       const message = isInvalidUrl
         ? meta.hasEnvVarPrefix
           ? 'DATABASE_URL secret value starts with "DATABASE_URL=". Remove the leading "DATABASE_URL=" prefix so the value starts directly with postgresql://.'
@@ -1067,18 +1087,21 @@ export function createApiApp(): express.Express {
                 : meta.hasWhitespace
                   ? 'DATABASE_URL contains whitespace or a line break. Remove any spaces/newlines (or encode spaces as %20).'
                   : 'DATABASE_URL is not a valid PostgreSQL URI. Verify it follows postgresql://postgres.<project-ref>:<url-encoded-password>@<region>.pooler.supabase.com:6543/postgres.'
-        : isAuthFailure
-          ? meta.hasBracketPlaceholder
-            ? 'Database authentication failed because DATABASE_URL still contains square brackets ([ or ]) or the [YOUR-PASSWORD] placeholder. Replace the entire [YOUR-PASSWORD] segment with your actual Supabase database password (without brackets, URL-encoding special characters like @, #, ?, %).'
-            : 'Database authentication failed for DATABASE_URL. Verify the database password (URL-encode special characters like @, #, ?) and Supabase pooler username (postgres.<project-ref>).'
-          : isConnRefused
-            ? 'Could not reach the PostgreSQL server (connection refused / IPv6 unreachable). In Supabase, switch DATABASE_URL from the direct db.*.supabase.co:5432 URI to the IPv4-compatible Transaction Pooler URI (port 6543) under Connect.'
-            : 'Database service is currently unavailable. Please verify DATABASE_URL configuration and try again.';
+        : isTlsError
+          ? 'Database TLS certificate verification failed (SELF_SIGNED_CERT_IN_CHAIN). Preferred fix: configure PG_SSL_CA with the Supabase root CA certificate (PEM or base64) and redeploy. This build also strips conflicting ?sslmode=require overrides from DATABASE_URL.'
+          : isAuthFailure
+            ? meta.hasBracketPlaceholder
+              ? 'Database authentication failed because DATABASE_URL still contains square brackets ([ or ]) or the [YOUR-PASSWORD] placeholder. Replace the entire [YOUR-PASSWORD] segment with your actual Supabase database password (without brackets, URL-encoding special characters like @, #, ?, %).'
+              : 'Database authentication failed for DATABASE_URL. Verify the database password (URL-encode special characters like @, #, ?) and Supabase pooler username (postgres.<project-ref>).'
+            : isConnRefused
+              ? 'Could not reach the PostgreSQL server (connection refused / IPv6 unreachable). In Supabase, switch DATABASE_URL from the direct db.*.supabase.co:5432 URI to the IPv4-compatible Transaction Pooler URI (port 6543) under Connect.'
+              : 'Database service is currently unavailable. Please verify DATABASE_URL configuration and try again.';
       res.status(503).json({
         error: message,
         diagnostics: {
           ...meta,
-          errorCode: err?.code || 'UNKNOWN',
+          tls: getSafeTlsStatus(),
+          errorCode: errCode,
           errorMessage: safeErrMsg,
         },
       });
@@ -1422,8 +1445,12 @@ export function createApiApp(): express.Express {
           permissions: sanitizePermissions(admin.permissions, admin.role),
         },
       });
-    } catch (err) {
-      console.error('Admin login error:', err);
+    } catch (err: any) {
+      console.error('Admin login error:', {
+        engine: getDbEngine(),
+        errorCode: err?.code || 'UNKNOWN',
+        errorMessage: scrubDbError(err),
+      });
       res.status(500).json({ error: 'Unable to complete sign in. Please try again.' });
     }
   });
@@ -2363,6 +2390,7 @@ export function createApiApp(): express.Express {
         port: meta.port,
         hasPoolerUsernameFormat: meta.hasPoolerUsernameFormat,
         isSupabaseDirectHost: meta.isSupabaseDirectHost,
+        tls: getSafeTlsStatus(),
         selectOneOk: Number(selectOne?.ok) === 1,
         expectedTables,
         existingTables: expectedTables.filter((t) => existingTables.includes(t)),

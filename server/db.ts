@@ -3,6 +3,7 @@ import pg from 'pg';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 
 const { Pool } = pg;
@@ -195,7 +196,83 @@ export function isPersistentStorage(): boolean {
   return true;
 }
 
-function resolveSslConfig(connectionString: string): false | { rejectUnauthorized: boolean } {
+export function scrubDbError(err: unknown): string {
+  const msg = String((err as any)?.message || err || 'Unknown error');
+  return msg
+    .replace(/postgres(ql)?:\/\/\S+/gi, '[redacted-uri]')
+    .replace(/password\s*=\s*\S+/gi, 'password=[redacted]');
+}
+
+export type PgSslConfig = false | { rejectUnauthorized: boolean; ca?: string };
+
+export function normalizePemCertificates(raw: string): string | null {
+  let normalized = raw.trim();
+  if (
+    (normalized.startsWith('"') && normalized.endsWith('"')) ||
+    (normalized.startsWith("'") && normalized.endsWith("'"))
+  ) {
+    normalized = normalized.slice(1, -1).trim();
+  }
+  // Handle double-escaped (\\n), single-escaped (\n), and CRLF (\r\n)
+  normalized = normalized
+    .replace(/\\\\n/g, '\n')
+    .replace(/\\n/g, '\n')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n');
+
+  const extractBlocks = (text: string): string[] => {
+    const matches = [...text.matchAll(/-----BEGIN CERTIFICATE-----([\s\S]*?)-----END CERTIFICATE-----/g)];
+    return matches.map((m) => {
+      const body = m[1].replace(/\s+/g, '');
+      const wrapped = body.match(/.{1,64}/g)?.join('\n') || body;
+      return `-----BEGIN CERTIFICATE-----\n${wrapped}\n-----END CERTIFICATE-----`;
+    });
+  };
+
+  if (normalized.includes('-----BEGIN CERTIFICATE-----')) {
+    const blocks = extractBlocks(normalized);
+    return blocks.length > 0 ? blocks.join('\n') : null;
+  }
+
+  try {
+    const decoded = Buffer.from(normalized.replace(/\s+/g, ''), 'base64').toString('utf8').trim();
+    if (decoded.includes('-----BEGIN CERTIFICATE-----')) {
+      const blocks = extractBlocks(decoded);
+      return blocks.length > 0 ? blocks.join('\n') : null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function loadConfiguredCaCert(): string | undefined {
+  const inlineCa = process.env.PG_SSL_CA?.trim();
+  if (inlineCa) {
+    const pem = normalizePemCertificates(inlineCa);
+    if (!pem) {
+      throw new Error('PG_SSL_CA is set but does not contain a valid PEM certificate (raw or base64).');
+    }
+    return pem;
+  }
+
+  const caPath = process.env.PG_SSL_CA_PATH?.trim();
+  if (caPath) {
+    if (!fs.existsSync(caPath)) {
+      throw new Error('PG_SSL_CA_PATH is set but the referenced CA certificate file was not found.');
+    }
+    const content = fs.readFileSync(caPath, 'utf8').trim();
+    const pem = normalizePemCertificates(content);
+    if (!pem) {
+      throw new Error('PG_SSL_CA_PATH file does not contain a valid PEM certificate.');
+    }
+    return pem;
+  }
+
+  return undefined;
+}
+
+export function resolveSslConfig(connectionString: string): PgSslConfig {
   if (process.env.PG_SSL === 'false') return false;
   const isLocal =
     connectionString.includes('localhost') ||
@@ -204,9 +281,113 @@ function resolveSslConfig(connectionString: string): false | { rejectUnauthorize
   if (isLocal && process.env.PG_SSL !== 'true') {
     return false;
   }
+
+  const ca = loadConfiguredCaCert();
+  if (ca) {
+    // When a trusted CA certificate is configured, enforce full TLS verification by default.
+    return {
+      ca,
+      rejectUnauthorized: process.env.PG_SSL_REJECT_UNAUTHORIZED !== 'false',
+    };
+  }
+
   return {
     rejectUnauthorized: process.env.PG_SSL_REJECT_UNAUTHORIZED === 'true',
   };
+}
+
+export function getSafeTlsStatus(): {
+  sslEnabled: boolean;
+  caConfigured: boolean;
+  caValidX509: boolean;
+  caSubject: string | null;
+  rejectUnauthorized: boolean;
+  caError: string | null;
+} {
+  if (getDbEngine() !== 'postgres') {
+    return {
+      sslEnabled: false,
+      caConfigured: false,
+      caValidX509: false,
+      caSubject: null,
+      rejectUnauthorized: false,
+      caError: null,
+    };
+  }
+  try {
+    const ssl = resolveSslConfig(sanitizeConnectionString(process.env.DATABASE_URL));
+    if (!ssl) {
+      return {
+        sslEnabled: false,
+        caConfigured: false,
+        caValidX509: false,
+        caSubject: null,
+        rejectUnauthorized: false,
+        caError: null,
+      };
+    }
+    let caValidX509 = false;
+    let caSubject: string | null = null;
+    let caParseError: string | null = null;
+    if (ssl.ca) {
+      try {
+        const x509 = new crypto.X509Certificate(ssl.ca);
+        caValidX509 = true;
+        caSubject = x509.subject.replace(/\n/g, ', ');
+      } catch (xErr: any) {
+        caParseError = scrubDbError(xErr);
+      }
+    }
+    return {
+      sslEnabled: true,
+      caConfigured: Boolean(ssl.ca),
+      caValidX509,
+      caSubject,
+      rejectUnauthorized: ssl.rejectUnauthorized === true,
+      caError: caParseError,
+    };
+  } catch (err: any) {
+    return {
+      sslEnabled: false,
+      caConfigured: false,
+      caValidX509: false,
+      caSubject: null,
+      rejectUnauthorized: false,
+      caError: scrubDbError(err),
+    };
+  }
+}
+
+/**
+ * `pg-connection-string` parses `sslmode`, `ssl`, `sslrootcert`, `sslcert`, `sslkey`,
+ * and `uselibpqcompat` directly from `connectionString` and overwrites the explicit
+ * `ssl` object passed to `new Pool({ connectionString, ssl })` — dropping custom `ca`
+ * certificates AND replacing `rejectUnauthorized: false` with `{}` (strict system CAs,
+ * causing `SELF_SIGNED_CERT_IN_CHAIN` against Supabase pooler certs on Vercel).
+ */
+export function preparePgConnectionString(rawUrl: string, sslConfig: PgSslConfig): string {
+  if (!sslConfig || (!sslConfig.ca && sslConfig.rejectUnauthorized)) {
+    return rawUrl;
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    const conflictingParams = ['sslmode', 'ssl', 'sslrootcert', 'sslcert', 'sslkey', 'uselibpqcompat'];
+    let changed = false;
+    for (const key of conflictingParams) {
+      if (parsed.searchParams.has(key)) {
+        const val = parsed.searchParams.get(key)?.toLowerCase();
+        if (key === 'sslmode' && val === 'disable' && !sslConfig.ca) {
+          continue;
+        }
+        parsed.searchParams.delete(key);
+        changed = true;
+      }
+    }
+    return changed ? parsed.toString() : rawUrl;
+  } catch {
+    // Let pg / URL validation raise the original parse error without masking it
+  }
+  return rawUrl;
 }
 
 function resolveSqlitePath(): string {
@@ -250,19 +431,22 @@ let initPromise: Promise<void> | null = null;
 
 function getPgPool(): pg.Pool {
   if (!pgPool) {
-    const connectionString = sanitizeConnectionString(process.env.DATABASE_URL);
-    if (!connectionString) {
+    const rawConnectionString = sanitizeConnectionString(process.env.DATABASE_URL);
+    if (!rawConnectionString) {
       throw new Error('DATABASE_URL environment variable is required for PostgreSQL.');
     }
+    const sslConfig = resolveSslConfig(rawConnectionString);
+    const connectionString = preparePgConnectionString(rawConnectionString, sslConfig);
+    const defaultMax = process.env.VERCEL ? '2' : '5';
     pgPool = new Pool({
       connectionString,
-      ssl: resolveSslConfig(connectionString),
-      max: Math.max(1, parseInt(process.env.PG_POOL_MAX || '5', 10) || 5),
+      ssl: sslConfig,
+      max: Math.max(1, parseInt(process.env.PG_POOL_MAX || defaultMax, 10) || parseInt(defaultMax, 10)),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,
     });
     pgPool.on('error', (err) => {
-      console.error('PostgreSQL idle client error:', err.message);
+      console.error('PostgreSQL idle client error:', (err as any)?.code || 'UNKNOWN', scrubDbError(err));
     });
   }
   return pgPool;
