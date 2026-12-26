@@ -1,5 +1,6 @@
 import React from 'react';
 import { Sparkles, KeyRound, ArrowRight, Phone, MessageSquare, MapPin, CheckCircle2 } from 'lucide-react';
+import { ManualPaymentSection } from './ManualPaymentSection';
 
 interface PublicHomeProps {
   onOpenCodeModal: () => void;
@@ -51,6 +52,13 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ onOpenCodeModal, setting
                 </button>
 
                 <a
+                  href="#manual-payment"
+                  className="w-full sm:w-auto inline-flex items-center justify-center space-x-2 bg-amber-600 hover:bg-amber-700 text-white font-extrabold px-8 py-4 rounded-2xl shadow-xl transition-all text-base border border-amber-400"
+                >
+                  <span>Pay ₦100 & Get Code</span>
+                </a>
+
+                <a
                   href="#how-it-works"
                   className="w-full sm:w-auto inline-flex items-center justify-center space-x-2 bg-emerald-900/90 hover:bg-emerald-800 text-amber-300 font-bold px-8 py-4 rounded-2xl border border-emerald-700 shadow-lg transition-all text-base"
                 >
@@ -100,6 +108,9 @@ export const PublicHome: React.FC<PublicHomeProps> = ({ onOpenCodeModal, setting
           </div>
         </div>
       </section>
+
+      {/* Manual Payment Section */}
+      <ManualPaymentSection />
 
       {/* About Section */}
       <section id="about" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
